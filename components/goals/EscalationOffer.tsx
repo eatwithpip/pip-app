@@ -1,13 +1,19 @@
+import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
+import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
 import Tag from '@/components/ui/Tag';
 import Text from '@/components/ui/Text';
 import { DIFFICULTY_OPTIONS, type ExperienceLevel } from '@/constants/difficulty';
 import { type Objective } from '@/constants/goals';
+import { GOAL_WINDOW_WEEKS } from '@/constants/goalWindow';
 import { C } from '@/constants/palette';
 
 interface EscalationOfferProps {
   checkpoint: 4 | 8;
+  goalTheme: string;
+  currentWeek: number;
   nextTiers: Objective[];
   onAccept: (level: ExperienceLevel) => void;
   onDecline: () => void;
@@ -20,11 +26,16 @@ function levelFor(objective: Objective): ExperienceLevel | undefined {
 
 export default function EscalationOffer({
   checkpoint,
+  goalTheme,
+  currentWeek,
   nextTiers,
   onAccept,
   onDecline,
   pending = false,
 }: EscalationOfferProps) {
+  const [confirming, setConfirming] = useState<Objective | null>(null);
+  const confirmingLevel = confirming ? levelFor(confirming) : undefined;
+
   return (
     <View style={styles.container}>
       <Text style={styles.headline}>You've smashed this for {checkpoint} weeks 🎉</Text>
@@ -38,7 +49,7 @@ export default function EscalationOffer({
             <TouchableOpacity
               key={level}
               style={styles.option}
-              onPress={() => onAccept(level)}
+              onPress={() => setConfirming(objective)}
               disabled={pending}
               activeOpacity={0.75}
             >
@@ -52,6 +63,41 @@ export default function EscalationOffer({
           <Text style={styles.declineText}>No thanks, keep my current objective</Text>
         </TouchableOpacity>
       </View>
+
+      {confirming && (
+        <Modal visible title="Update your objective?" onClose={() => setConfirming(null)}>
+          <Text style={styles.confirmText}>
+            Are you sure you would like to update your objective to{' '}
+            <Text style={styles.confirmTextBold}>{confirming.text}</Text>?
+          </Text>
+          <Text style={styles.confirmSubtext}>
+            You will still be on week {currentWeek} of {GOAL_WINDOW_WEEKS} working toward your{' '}
+            {goalTheme}.
+          </Text>
+
+          <View style={styles.confirmActions}>
+            <Button
+              label="Yes, update Objective"
+              variant="brand"
+              disabled={pending || !confirmingLevel}
+              onPress={() => {
+                if (!confirmingLevel) return;
+                onAccept(confirmingLevel);
+                setConfirming(null);
+              }}
+            />
+            <Button
+              label="No, keep current objective"
+              variant="outline"
+              disabled={pending}
+              onPress={() => {
+                onDecline();
+                setConfirming(null);
+              }}
+            />
+          </View>
+        </Modal>
+      )}
     </View>
   );
 }
@@ -97,5 +143,25 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: C.doveGrey,
     textDecorationLine: 'underline',
+  },
+  confirmText: {
+    fontSize: 16,
+    color: C.text,
+    lineHeight: 22,
+  },
+  confirmTextBold: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: C.text,
+  },
+  confirmSubtext: {
+    fontSize: 13,
+    color: C.doveGrey,
+    lineHeight: 18,
+    marginTop: 10,
+    marginBottom: 20,
+  },
+  confirmActions: {
+    gap: 10,
   },
 });

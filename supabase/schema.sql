@@ -145,6 +145,9 @@ create policy "own goals select"
 create policy "own goals insert"
   on public.user_goals for insert with check (auth.uid() = user_id);
 
+create policy "own goals update"
+  on public.user_goals for update using (auth.uid() = user_id);
+
 create policy "own goals delete"
   on public.user_goals for delete using (auth.uid() = user_id);
 

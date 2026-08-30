@@ -90,6 +90,8 @@ function GoalCard({ goal, objective, weekStats, rollupWeeks }: GoalCardProps) {
         <EscalationOffer
           checkpoint={pendingCheckpoint.checkpoint}
           nextTiers={pendingCheckpoint.nextTiers}
+          goalTheme={goal.theme}
+          currentWeek={week}
           onAccept={level => accept.mutate(level)}
           onDecline={() => decline.mutate()}
           pending={accept.isPending || decline.isPending}

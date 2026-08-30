@@ -11,7 +11,7 @@ import { GOAL_WINDOW_WEEKS } from '@/constants/goalWindow';
 import { C } from '@/constants/palette';
 
 interface EscalationOfferProps {
-  checkpoint: 4 | 8;
+  consistentWeeks: number;
   goalTheme: string;
   currentWeek: number;
   nextTiers: Objective[];
@@ -25,7 +25,7 @@ function levelFor(objective: Objective): ExperienceLevel | undefined {
 }
 
 export default function EscalationOffer({
-  checkpoint,
+  consistentWeeks,
   goalTheme,
   currentWeek,
   nextTiers,
@@ -38,7 +38,7 @@ export default function EscalationOffer({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.headline}>You've smashed this for {checkpoint} weeks 🎉</Text>
+      <Text style={styles.headline}>You've smashed this for {consistentWeeks} weeks 🎉</Text>
       <Text style={styles.subheading}>Ready for a bigger challenge?</Text>
 
       <View style={styles.options}>

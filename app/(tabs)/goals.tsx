@@ -88,7 +88,7 @@ function GoalCard({ goal, objective, weekStats, rollupWeeks }: GoalCardProps) {
 
       {pendingCheckpoint && (
         <EscalationOffer
-          checkpoint={pendingCheckpoint.checkpoint}
+          consistentWeeks={pendingCheckpoint.consistentWeeks}
           nextTiers={pendingCheckpoint.nextTiers}
           goalTheme={goal.theme}
           currentWeek={week}

@@ -37,7 +37,27 @@ function nextTiersFor(goal: Goal, difficulty: ExperienceLevel | null): Objective
 
 export interface PendingCheckpoint {
   checkpoint: 4 | 8;
+  // Consecutive successful weeks starting from the checkpoint's qualifying
+  // block, extended for as long as the user keeps ignoring the offer but
+  // the data keeps showing consistent success — so the copy never goes
+  // stale just because they haven't responded yet.
+  consistentWeeks: number;
   nextTiers: Objective[];
+}
+
+// A single week counts as "successful" via either route: the objective's
+// own weekly target, or a MYMOP average of 4+ (monthly-target objectives
+// aren't evaluable from weekly buckets, so they only qualify via MYMOP).
+function weekSucceeds(objective: Objective, week: RollupWeek | undefined): boolean {
+  if (!week) return false;
+  const objectiveRoute =
+    objective.targetFrequency === 'daily'
+      ? week.objectiveCompletedCount >= 1
+      : objective.targetFrequency === 'weekly'
+      ? week.objectiveCompletedCount >= objective.targetCount
+      : false;
+  const mymopRoute = week.mymopAvg != null && week.mymopAvg >= 4;
+  return objectiveRoute || mymopRoute;
 }
 
 // Whether `goal` has an unresolved escalation checkpoint (week 4 or week
@@ -58,25 +78,29 @@ export function getPendingCheckpoint(
   const goalStart = mondayOf(new Date(goal.selectedAt));
   if (Date.now() < addDays(goalStart, checkpoint * 7).getTime()) return undefined;
 
-  const blockWeekStarts = Array.from({ length: 4 }, (_, i) =>
-    toDateString(addDays(goalStart, (checkpoint - 4 + i) * 7))
-  );
-  const blockWeeks = blockWeekStarts.map(ws => weeks?.find(w => w.weekStart === ws));
+  const blockStart = addDays(goalStart, (checkpoint - 4) * 7);
+  const byWeekStart = new Map((weeks ?? []).map(w => [w.weekStart, w]));
 
-  const objectiveRoute = blockWeeks.every(w => {
-    if (!w) return false;
-    if (objective.targetFrequency === 'daily') return w.objectiveCompletedCount >= 1;
-    if (objective.targetFrequency === 'weekly') return w.objectiveCompletedCount >= objective.targetCount;
-    return false; // monthly targets aren't evaluable from weekly buckets
-  });
-  const mymopRoute = blockWeeks.every(w => w?.mymopAvg != null && w.mymopAvg >= 4);
+  // The qualifying 4-week block must be entirely successful.
+  for (let i = 0; i < 4; i++) {
+    const ws = toDateString(addDays(blockStart, i * 7));
+    if (!weekSucceeds(objective, byWeekStart.get(ws))) return undefined;
+  }
 
-  if (!objectiveRoute && !mymopRoute) return undefined;
+  // Keep extending the streak past the qualifying block for every
+  // additional fully-elapsed week that's still successful.
+  let consistentWeeks = 4;
+  while (true) {
+    const weekStart = addDays(blockStart, consistentWeeks * 7);
+    if (Date.now() < addDays(weekStart, 7).getTime()) break; // week not fully elapsed yet
+    if (!weekSucceeds(objective, byWeekStart.get(toDateString(weekStart)))) break;
+    consistentWeeks++;
+  }
 
   const nextTiers = nextTiersFor(goal, goal.difficulty);
   if (nextTiers.length === 0) return undefined;
 
-  return { checkpoint, nextTiers };
+  return { checkpoint, consistentWeeks, nextTiers };
 }
 
 export function useEscalateGoalDifficulty(goalId: string, checkpoint: 4 | 8) {

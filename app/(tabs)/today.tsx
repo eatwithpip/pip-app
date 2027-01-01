@@ -14,19 +14,21 @@ import { useAuth } from '@/context/AuthContext';
 import { findObjective } from '@/constants/difficulty';
 import { useDailyLog } from '@/hooks/useDailyLog';
 import { useProfile } from '@/hooks/useProfile';
-import { useUserGoals } from '@/hooks/useUserGoals';
+import { useUserGoals, type UserGoal } from '@/hooks/useUserGoals';
 import { C } from '@/constants/palette';
+
+const EMPTY_GOALS: UserGoal[] = [];
 
 export default function TodayScreen() {
   const { signOut } = useAuth();
-  const { data: goals = [] } = useUserGoals();
+  const { data: goals = EMPTY_GOALS } = useUserGoals();
   const { data: profile } = useProfile();
   const { data: savedScores, submit } = useDailyLog();
   const [scores, setScores] = useState<Record<string, number>>({});
   const hasSubmittedToday = !!savedScores && Object.keys(savedScores).length > 0;
 
   const goalObjectives = goals.flatMap(goal => {
-    const objective = findObjective(goal, profile?.difficulty);
+    const objective = findObjective(goal, goal.difficulty ?? profile?.difficulty);
     return objective ? [{ goal, objective }] : [];
   });
 
@@ -35,11 +37,15 @@ export default function TodayScreen() {
   useEffect(() => {
     if (!savedScores) return;
     setScores(prev => {
+      let changed = false;
       const next = { ...prev };
       for (const goal of goals) {
-        if (next[goal.id] === undefined) next[goal.id] = savedScores[goal.id] ?? 0;
+        if (next[goal.id] === undefined) {
+          next[goal.id] = savedScores[goal.id] ?? 0;
+          changed = true;
+        }
       }
-      return next;
+      return changed ? next : prev;
     });
   }, [savedScores, goals]);
 
